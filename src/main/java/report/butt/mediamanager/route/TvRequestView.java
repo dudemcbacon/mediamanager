@@ -118,6 +118,8 @@ public class TvRequestView extends VerticalLayout {
     private final Span showWithNotesLabel =
             RequestViewSupport.coloredLabel("Show rows with notes", "var(--aura-blue-text)");
     private final Span totalLabel = RequestViewSupport.coloredLabel("Total TV shows", "var(--vaadin-text-color)");
+    private final Span toDownloadValue = new Span("—");
+    private final Card toDownloadCard = RequestViewSupport.statCard("To Download", toDownloadValue);
     private final Span sonarrQueueValue = new Span("—");
     private final Card sonarrQueueCard = RequestViewSupport.statCard("Sonarr Queue", sonarrQueueValue);
     private final Tooltip sonarrQueueTooltip = Tooltip.forComponent(sonarrQueueCard);
@@ -370,7 +372,7 @@ public class TvRequestView extends VerticalLayout {
         searchField.setClearButtonVisible(true);
         searchField.setValueChangeMode(ValueChangeMode.LAZY);
         searchField.addValueChangeListener(e -> applyFilters());
-        var statsRow = new HorizontalLayout(sonarrQueueCard, sonarrHealthCard);
+        var statsRow = new HorizontalLayout(toDownloadCard, sonarrQueueCard, sonarrHealthCard);
         statsRow.getStyle().set("flex-wrap", "wrap");
         var toolbar = new HorizontalLayout(
                 searchField,
@@ -725,6 +727,14 @@ public class TvRequestView extends VerticalLayout {
             RequestViewSupport.showCardLoading(sonarrHealthValue);
         }
         RequestViewSupport.nameTransaction(log, "Load stats");
+        RequestViewSupport.loadToDownloadCard(
+                ui,
+                toDownloadValue,
+                tvRequestRepository::countNeedingDownload,
+                "show",
+                uiTaskExecutor,
+                log,
+                showLoading);
         CompletableFuture<SonarrQueue> queue =
                 CompletableFuture.supplyAsync(tvController::getSonarrQueue, uiTaskExecutor);
         CompletableFuture<List<SonarrHealthItem>> health =

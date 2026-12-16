@@ -79,4 +79,12 @@ public interface MovieRequestRepository extends JpaRepository<MovieRequest, Long
               AND m.ombiRequestStatus = 'Common.Available'
             """)
     List<MovieRequest> findAutoStaleNowAvailable(@Param("autoReasonPrefix") String autoReasonPrefix);
+
+    /** Movies Radarr doesn't have a file for yet, excluding ones triaged stale. Drives the "To Download" stat card. */
+    @Query("""
+            SELECT COUNT(m) FROM MovieRequest m
+            WHERE (m.radarrHasFile IS NULL OR m.radarrHasFile = false)
+              AND (m.stale IS NULL OR m.stale = false)
+            """)
+    long countNeedingDownload();
 }

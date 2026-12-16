@@ -36,6 +36,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -332,6 +333,31 @@ final class RequestViewSupport {
         spinner.getElement().setAttribute("role", "status");
         spinner.getElement().setAttribute("aria-label", "Loading");
         value.add(spinner);
+    }
+
+    /**
+     * Fills the "To Download" stat card with {@code count}, the number of non-stale requests still missing files. The counts
+     * run off the UI thread, like the other stat cards, and land via {@link UI#access}; on failure the card shows a dash.
+     */
+    // The future is fire-and-forget: its result is pushed via UI#access and failures are logged in whenComplete, and
+    // awaiting it would block the UI thread.
+    @SuppressWarnings("FutureReturnValueIgnored")
+    static void loadToDownloadCard(
+            UI ui, Span value, Supplier<Long> count, String noun, Executor executor, Logger log, boolean showLoading) {
+        if (showLoading) {
+            showCardLoading(value);
+        }
+        CompletableFuture.supplyAsync(() -> plural(count.get(), noun), executor)
+                .whenComplete((text, throwable) -> ui.access(() -> {
+                    if (throwable != null) {
+                        log.warn("Failed to count requests needing download", throwable);
+                    }
+                    value.setText(throwable == null ? text : "—");
+                }));
+    }
+
+    private static String plural(long count, String noun) {
+        return count + " " + noun + (count == 1 ? "" : "s");
     }
 
     // --- stat cards (Radarr/Sonarr queue + health) ---

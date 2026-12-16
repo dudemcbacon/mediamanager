@@ -34,4 +34,17 @@ public interface TvRequestRepository extends JpaRepository<TvRequest, Long> {
               AND t.ombiRequestStatus = 'Common.Available'
             """)
     List<TvRequest> findAutoStaleNowAvailable(@Param("autoReasonPrefix") String autoReasonPrefix);
+
+    /**
+     * Shows Sonarr is missing episode files for (or doesn't know the counts of), excluding ones triaged stale. Drives the
+     * "To Download" stat card.
+     */
+    @Query("""
+            SELECT COUNT(t) FROM TvRequest t
+            WHERE (t.sonarrEpisodeFileCount IS NULL
+                   OR t.sonarrEpisodeCount IS NULL
+                   OR t.sonarrEpisodeFileCount < t.sonarrEpisodeCount)
+              AND (t.stale IS NULL OR t.stale = false)
+            """)
+    long countNeedingDownload();
 }

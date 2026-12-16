@@ -113,6 +113,8 @@ public class MovieRequestView extends VerticalLayout {
     private final Span showWithNotesLabel =
             RequestViewSupport.coloredLabel("Show rows with notes", "var(--aura-blue-text)");
     private final Span totalLabel = RequestViewSupport.coloredLabel("Total movies", "var(--vaadin-text-color)");
+    private final Span toDownloadValue = new Span("—");
+    private final Card toDownloadCard = RequestViewSupport.statCard("To Download", toDownloadValue);
     private final Span radarrQueueValue = new Span("—");
     private final Card radarrQueueCard = RequestViewSupport.statCard("Radarr Queue", radarrQueueValue);
     private final Tooltip radarrQueueTooltip = Tooltip.forComponent(radarrQueueCard);
@@ -332,7 +334,7 @@ public class MovieRequestView extends VerticalLayout {
         searchField.setClearButtonVisible(true);
         searchField.setValueChangeMode(ValueChangeMode.LAZY);
         searchField.addValueChangeListener(e -> applyFilters());
-        var statsRow = new HorizontalLayout(radarrQueueCard, radarrHealthCard);
+        var statsRow = new HorizontalLayout(toDownloadCard, radarrQueueCard, radarrHealthCard);
         statsRow.setAlignItems(FlexComponent.Alignment.CENTER);
         statsRow.getStyle().set("flex-wrap", "wrap");
         var toolbar = new HorizontalLayout(
@@ -613,6 +615,14 @@ public class MovieRequestView extends VerticalLayout {
             RequestViewSupport.showCardLoading(radarrHealthValue);
         }
         RequestViewSupport.nameTransaction(log, "Load stats");
+        RequestViewSupport.loadToDownloadCard(
+                ui,
+                toDownloadValue,
+                movieRequestRepository::countNeedingDownload,
+                "movie",
+                uiTaskExecutor,
+                log,
+                showLoading);
         CompletableFuture<RadarrQueue> queue =
                 CompletableFuture.supplyAsync(movieController::getRadarrQueue, uiTaskExecutor);
         CompletableFuture<List<RadarrHealthItem>> health =
