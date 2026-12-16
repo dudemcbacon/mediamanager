@@ -22,6 +22,7 @@ class ScheduledRefreshJobTest {
     private final NotificationService notificationService = mock(NotificationService.class);
     private final TdarrRefreshService tdarrRefreshService = mock(TdarrRefreshService.class);
     private final AutoSearchService autoSearchService = mock(AutoSearchService.class);
+    private final AutoMarkAvailableService autoMarkAvailableService = mock(AutoMarkAvailableService.class);
 
     @Test
     void refreshAndValidateDelegatesInOrder() {
@@ -33,6 +34,7 @@ class ScheduledRefreshJobTest {
                 notificationService,
                 tdarrRefreshService,
                 autoSearchService,
+                autoMarkAvailableService,
                 true);
 
         job.refreshAndValidate();
@@ -43,6 +45,8 @@ class ScheduledRefreshJobTest {
         verify(validatorService).validateAllTv();
         verify(seedlessTorrentTracker).sweep();
         verify(autoSearchService).run();
+        verify(autoMarkAvailableService).runMovies();
+        verify(autoMarkAvailableService).runTv();
     }
 
     @Test
@@ -55,6 +59,7 @@ class ScheduledRefreshJobTest {
                 notificationService,
                 tdarrRefreshService,
                 autoSearchService,
+                autoMarkAvailableService,
                 true);
         doThrow(new RuntimeException("radarr down")).when(autoSearchService).run();
 
@@ -76,6 +81,7 @@ class ScheduledRefreshJobTest {
                 notificationService,
                 tdarrRefreshService,
                 autoSearchService,
+                autoMarkAvailableService,
                 true);
         doThrow(new RuntimeException("ombi down")).when(movieRefreshService).refreshAll();
 
@@ -106,6 +112,7 @@ class ScheduledRefreshJobTest {
                 notificationService,
                 tdarrRefreshService,
                 autoSearchService,
+                autoMarkAvailableService,
                 true);
         var firstRun = new Thread(job::refreshAndValidate);
         firstRun.start();
@@ -129,6 +136,7 @@ class ScheduledRefreshJobTest {
                 notificationService,
                 tdarrRefreshService,
                 autoSearchService,
+                autoMarkAvailableService,
                 true);
 
         job.runNotifications();
@@ -146,6 +154,7 @@ class ScheduledRefreshJobTest {
                 notificationService,
                 tdarrRefreshService,
                 autoSearchService,
+                autoMarkAvailableService,
                 false);
 
         job.runNotifications();
@@ -163,6 +172,7 @@ class ScheduledRefreshJobTest {
                 notificationService,
                 tdarrRefreshService,
                 autoSearchService,
+                autoMarkAvailableService,
                 true);
 
         job.runTdarrSweep();

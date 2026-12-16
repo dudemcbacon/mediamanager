@@ -22,6 +22,7 @@ public class ScheduledRefreshJob {
     private final NotificationService notificationService;
     private final TdarrRefreshService tdarrRefreshService;
     private final AutoSearchService autoSearchService;
+    private final AutoMarkAvailableService autoMarkAvailableService;
     private final boolean notificationsEnabled;
 
     // Guards against overlapping runs: the refresh sweep can outlast the hourly trigger when an integration is slow,
@@ -29,6 +30,8 @@ public class ScheduledRefreshJob {
     // is sufficient (a multi-instance deployment would need a shared lock such as ShedLock instead).
     private final ReentrantLock refreshLock = new ReentrantLock();
 
+    // Spring constructor injection; the parameter count reflects injected collaborators, not a design smell.
+    @SuppressWarnings("TooManyParameters")
     public ScheduledRefreshJob(
             MovieRefreshService movieRefreshService,
             TvRefreshService tvRefreshService,
@@ -37,6 +40,7 @@ public class ScheduledRefreshJob {
             NotificationService notificationService,
             TdarrRefreshService tdarrRefreshService,
             AutoSearchService autoSearchService,
+            AutoMarkAvailableService autoMarkAvailableService,
             @Value("${notifications.enabled}") boolean notificationsEnabled) {
         this.movieRefreshService = movieRefreshService;
         this.tvRefreshService = tvRefreshService;
@@ -45,6 +49,7 @@ public class ScheduledRefreshJob {
         this.notificationService = notificationService;
         this.tdarrRefreshService = tdarrRefreshService;
         this.autoSearchService = autoSearchService;
+        this.autoMarkAvailableService = autoMarkAvailableService;
         this.notificationsEnabled = notificationsEnabled;
     }
 
@@ -64,7 +69,10 @@ public class ScheduledRefreshJob {
             // failed search can't abort validation — and so its HTTP calls stay outside tv refresh's transaction.
             runStep("auto search", autoSearchService::run);
             runStep("movie validation", validatorService::validateAllMovies);
+            // Each mark-available step runs after its validation because it acts on the results that step just saved.
+            runStep("movie auto mark-available", autoMarkAvailableService::runMovies);
             runStep("tv validation", validatorService::validateAllTv);
+            runStep("tv auto mark-available", autoMarkAvailableService::runTv);
             runStep("seedless torrent tracking", seedlessTorrentTracker::sweep);
             log.info("Hourly refresh-and-validate job complete");
         } finally {
