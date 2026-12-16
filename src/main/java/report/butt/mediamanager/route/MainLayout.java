@@ -53,6 +53,7 @@ public class MainLayout extends AppLayout {
             nav.addItem(new SideNavItem("Notifications", NotificationsView.class));
             nav.addItem(new SideNavItem("Stats", StatsView.class));
             nav.addItem(new SideNavItem("Users", UserAdminView.class));
+            nav.addItem(new SideNavItem("Tools", ToolsView.class));
         }
         addToDrawer(nav);
 

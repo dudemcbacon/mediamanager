@@ -37,8 +37,10 @@ WORKDIR /app
 # gosu lets the entrypoint drop from root to the "app" user after optionally
 # remapping it to a host-provided PUID/PGID (see docker-entrypoint.sh).
 # ffmpeg provides the ffprobe binary used by the "Scan with FFprobe" action (FfprobeScanService).
+# postgresql-client provides pg_dump for the Tools page's database dump (DatabaseDumpService). pg_dump refuses to dump
+# a server newer than itself, so the database's major version must not exceed this client's.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gosu ffmpeg \
+    && apt-get install -y --no-install-recommends gosu ffmpeg postgresql-client \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --create-home --shell /usr/sbin/nologin app
 
