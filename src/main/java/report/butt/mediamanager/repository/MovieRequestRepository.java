@@ -51,20 +51,26 @@ public interface MovieRequestRepository extends JpaRepository<MovieRequest, Long
 
     /**
      * Movies the automatic re-search should ask Radarr about: not available (the negation of
-     * {@code MovieRequest.isAvailable()}), not already triaged stale, known to Radarr, and last searched before
-     * {@code threshold} by both Radarr's reckoning and ours. Null timestamps count as never searched and so sort first,
-     * which is what {@code NULLS FIRST} on the ordering gives the caller's per-run cap.
+     * {@code MovieRequest.isAvailable()}), not already triaged stale, known to Radarr, not already downloading (in
+     * {@code queuedRadarrIds}), and last searched before {@code threshold} by both Radarr's reckoning and ours. The
+     * queue is excluded here rather than by the caller so downloading movies can't use up the per-run cap. Null
+     * timestamps count as never searched and so sort first, which is what {@code NULLS FIRST} on the ordering gives the
+     * caller's per-run cap.
      */
     @Query("""
             SELECT m FROM MovieRequest m
             WHERE (m.radarrHasFile IS NULL OR m.radarrHasFile = false OR m.ombiRequestStatus <> 'Common.Available')
               AND (m.stale IS NULL OR m.stale = false)
               AND m.radarrRequestId IS NOT NULL
+              AND m.radarrRequestId NOT IN :queuedRadarrIds
               AND (m.radarrLastSearchTime IS NULL OR m.radarrLastSearchTime < :threshold)
               AND (m.searchLastAt IS NULL OR m.searchLastAt < :threshold)
             ORDER BY m.searchLastAt ASC NULLS FIRST, m.id ASC
             """)
-    List<MovieRequest> findSearchable(@Param("threshold") Instant threshold, Limit limit);
+    List<MovieRequest> findSearchable(
+            @Param("threshold") Instant threshold,
+            @Param("queuedRadarrIds") Collection<Integer> queuedRadarrIds,
+            Limit limit);
 
     /**
      * Movies marked stale by the automatic re-search that have since become available, so the flag can be cleared. The

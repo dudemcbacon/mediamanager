@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +16,11 @@ import report.butt.mediamanager.client.RadarrClient;
 import report.butt.mediamanager.client.SonarrClient;
 import report.butt.mediamanager.model.MovieRequest;
 import report.butt.mediamanager.model.TvEpisodeRequest;
+import report.butt.mediamanager.model.radarr.RadarrQueue;
+import report.butt.mediamanager.model.radarr.RadarrQueueRecord;
+import report.butt.mediamanager.model.sonarr.Episode;
+import report.butt.mediamanager.model.sonarr.SonarrQueue;
+import report.butt.mediamanager.model.sonarr.SonarrQueueRecord;
 import report.butt.mediamanager.repository.MovieRequestRepository;
 import report.butt.mediamanager.repository.TvEpisodeRequestRepository;
 
@@ -22,14 +29,17 @@ import report.butt.mediamanager.repository.TvEpisodeRequestRepository;
  * always works off freshly-refreshed rows, and records every search it requests through {@link SearchTrackingService}.
  *
  * <p>An item qualifies only when <em>both</em> the *arr's own last-search time and ours are older than
- * {@code search.retry-after-days}. The *arr value is the authoritative one — it moves for searches Radarr and Sonarr run
- * themselves, so honouring it stops us duplicating work they have just done — but on its own it is not enough: if a
+ * {@code search.retry-after-days}. The *arr value is the authoritative one — it moves for searches Radarr and Sonarr
+ * run themselves, so honouring it stops us duplicating work they have just done — but on its own it is not enough: if a
  * search fails, or the *arr never records it, that timestamp never moves and the item would be re-searched every hour.
  * Our own stamp is what bounds the retry rate in that case.
  *
+ * <p>Anything already in the Radarr/Sonarr download queue is skipped: it has been found and is on its way, so searching
+ * again would only risk grabbing a second copy. A queue that can't be read fails the run rather than searching blind.
+ *
  * <p>Each run is capped at {@code search.max-per-run} of each type, longest-unsearched first, so a first run against a
- * large library (or the backlog after an outage) drains over several hours instead of firing hundreds of indexer queries
- * at once. Both types are issued as a single batched command per service.
+ * large library (or the backlog after an outage) drains over several hours instead of firing hundreds of indexer
+ * queries at once. Both types are issued as a single batched command per service.
  */
 @Service
 @NullMarked
@@ -64,7 +74,9 @@ public class AutoSearchService {
         this.maxPerRun = maxPerRun;
     }
 
-    /** Clears stale flags that no longer apply, then searches for the longest-unsearched missing movies and episodes. */
+    /**
+     * Clears stale flags that no longer apply, then searches for the longest-unsearched missing movies and episodes.
+     */
     public void run() {
         searchTrackingService.clearAutoStaleNowAvailable();
         Instant threshold = Instant.now().minus(retryAfterDays, ChronoUnit.DAYS);
@@ -75,7 +87,8 @@ public class AutoSearchService {
 
     /** Requests one batched Radarr search for the eligible movies; returns how many were searched for. */
     private int searchMovies(Instant threshold) {
-        List<MovieRequest> movies = movieRequestRepository.findSearchable(threshold, Limit.of(maxPerRun));
+        List<MovieRequest> movies =
+                movieRequestRepository.findSearchable(threshold, queuedRadarrMovieIds(), Limit.of(maxPerRun));
         List<Integer> radarrIds = movies.stream()
                 .map(MovieRequest::getRadarrRequestId)
                 .filter(Objects::nonNull)
@@ -97,10 +110,12 @@ public class AutoSearchService {
     private int searchEpisodes(Instant threshold) {
         // Only episodes Sonarr has an id for are searchable. The query already requires one, but filter here too so
         // what gets counted can never drift from what got searched.
-        List<TvEpisodeRequest> searchable = tvEpisodeRequestRepository.findSearchable(threshold, Limit.of(maxPerRun))
-                .stream()
-                .filter(e -> e.getSonarrEpisodeId() != null)
-                .toList();
+        List<TvEpisodeRequest> searchable =
+                tvEpisodeRequestRepository
+                        .findSearchable(threshold, queuedSonarrEpisodeIds(), Limit.of(maxPerRun))
+                        .stream()
+                        .filter(e -> e.getSonarrEpisodeId() != null)
+                        .toList();
         if (searchable.isEmpty()) {
             return 0;
         }
@@ -118,5 +133,27 @@ public class AutoSearchService {
         searchTrackingService.recordEpisodeSearches(
                 searchable.stream().map(TvEpisodeRequest::getId).toList());
         return sonarrEpisodeIds.size();
+    }
+
+    /** Radarr movie ids currently in Radarr's download queue. */
+    private Set<Integer> queuedRadarrMovieIds() {
+        RadarrQueue queue = radarrClient.getQueue();
+        List<RadarrQueueRecord> records = queue == null ? null : queue.getRecords();
+        return Objects.requireNonNullElse(records, List.<RadarrQueueRecord>of()).stream()
+                .map(RadarrQueueRecord::getMovieId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
+
+    /** Sonarr episode ids currently in Sonarr's download queue (the queue is fetched with its episodes included). */
+    private Set<Integer> queuedSonarrEpisodeIds() {
+        SonarrQueue queue = sonarrClient.getQueue();
+        List<SonarrQueueRecord> records = queue == null ? null : queue.getRecords();
+        return Objects.requireNonNullElse(records, List.<SonarrQueueRecord>of()).stream()
+                .map(SonarrQueueRecord::getEpisode)
+                .filter(Objects::nonNull)
+                .map(Episode::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 }

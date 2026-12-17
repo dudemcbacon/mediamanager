@@ -8,6 +8,6 @@ services:
       - POSTGRES_PASSWORD=mediamanager
       - POSTGRES_DB=mediamanager
     ports:
-      - '5432:5432'
+      - '5433:5432'
     tmpfs:
       - /var/lib/postgresql/data

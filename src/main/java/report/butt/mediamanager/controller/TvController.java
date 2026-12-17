@@ -560,17 +560,16 @@ public class TvController {
      * directly because the search history lives on {@code TvEpisodeRequest}, so the rows are matched back by key.
      */
     private void recordEpisodeSearchTracking(Integer sonarrSeriesId, Set<EpisodeKey> keys) {
-        List<Long> episodeRequestIds = tvEpisodeRequestRepository
-                .findUnavailableBySonarrSeriesIdIn(List.of(sonarrSeriesId))
-                .stream()
-                .filter(e -> e.getTvSeasonRequest() != null
-                        && e.getTvSeasonRequest().getOmbiSeasonNumber() != null
-                        && e.getOmbiEpisodeNumber() != null
-                        && keys.contains(new EpisodeKey(
-                                e.getTvSeasonRequest().getOmbiSeasonNumber(), e.getOmbiEpisodeNumber())))
-                .map(TvEpisodeRequest::getId)
-                .filter(Objects::nonNull)
-                .toList();
+        List<Long> episodeRequestIds =
+                tvEpisodeRequestRepository.findUnavailableBySonarrSeriesIdIn(List.of(sonarrSeriesId)).stream()
+                        .filter(e -> e.getTvSeasonRequest() != null
+                                && e.getTvSeasonRequest().getOmbiSeasonNumber() != null
+                                && e.getOmbiEpisodeNumber() != null
+                                && keys.contains(new EpisodeKey(
+                                        e.getTvSeasonRequest().getOmbiSeasonNumber(), e.getOmbiEpisodeNumber())))
+                        .map(TvEpisodeRequest::getId)
+                        .filter(Objects::nonNull)
+                        .toList();
         searchTrackingService.recordEpisodeSearches(episodeRequestIds);
     }
 

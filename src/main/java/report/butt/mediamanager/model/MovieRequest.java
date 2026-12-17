@@ -69,8 +69,8 @@ public class MovieRequest extends Request {
 
     /**
      * How many searches this app has requested for the movie. Null means we have never searched for it, as distinct
-     * from a zero count. Counts only our own requests, unlike {@link #radarrLastSearchTime}, which Radarr overwrites
-     * on every refresh with whenever it last searched by any trigger.
+     * from a zero count. Counts only our own requests, unlike {@link #radarrLastSearchTime}, which Radarr overwrites on
+     * every refresh with whenever it last searched by any trigger.
      */
     private @Nullable Integer searchCount;
 

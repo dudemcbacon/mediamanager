@@ -46,8 +46,7 @@ class DistributedTraceClientHttpRequestInterceptor implements ClientHttpRequestI
         var segment = NewRelic.getAgent().getTransaction().startSegment("External", method + " " + host);
         try {
             // Reported before the call so the external attributes survive a connection failure.
-            segment.reportAsExternal(HttpParameters
-                    .library("RestClient")
+            segment.reportAsExternal(HttpParameters.library("RestClient")
                     .uri(uri)
                     .procedure(method)
                     .noInboundHeaders()

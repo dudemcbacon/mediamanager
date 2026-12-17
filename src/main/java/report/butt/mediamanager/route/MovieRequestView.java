@@ -616,13 +616,7 @@ public class MovieRequestView extends VerticalLayout {
         }
         RequestViewSupport.nameTransaction(log, "Load stats");
         RequestViewSupport.loadToDownloadCard(
-                ui,
-                toDownloadValue,
-                movieRequestRepository::countNeedingDownload,
-                "movie",
-                uiTaskExecutor,
-                log,
-                showLoading);
+                ui, toDownloadValue, movieRequestRepository::countNeedingDownload, uiTaskExecutor, log, showLoading);
         CompletableFuture<RadarrQueue> queue =
                 CompletableFuture.supplyAsync(movieController::getRadarrQueue, uiTaskExecutor);
         CompletableFuture<List<RadarrHealthItem>> health =

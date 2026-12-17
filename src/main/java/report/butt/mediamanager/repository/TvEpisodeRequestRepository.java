@@ -96,8 +96,10 @@ public interface TvEpisodeRequestRepository extends JpaRepository<TvEpisodeReque
 
     /**
      * Episodes the automatic re-search should ask Sonarr about: not available, known to Sonarr (so EpisodeSearch has an
-     * id to key off), whose parent series has not already been triaged stale, and last searched before
-     * {@code threshold} by both Sonarr's reckoning and ours. Null timestamps count as never searched and sort first.
+     * id to key off), not already downloading (in {@code queuedSonarrEpisodeIds}), whose parent series has not already
+     * been triaged stale, and last searched before {@code threshold} by both Sonarr's reckoning and ours. The queue is
+     * excluded here rather than by the caller so downloading episodes can't use up the per-run cap. Null timestamps
+     * count as never searched and sort first.
      */
     @Query("""
             SELECT e FROM TvEpisodeRequest e
@@ -106,12 +108,16 @@ public interface TvEpisodeRequestRepository extends JpaRepository<TvEpisodeReque
               JOIN c.parent tr
             WHERE (e.ombiAvailable IS NULL OR e.ombiAvailable = false)
               AND e.sonarrEpisodeId IS NOT NULL
+              AND e.sonarrEpisodeId NOT IN :queuedSonarrEpisodeIds
               AND (tr.stale IS NULL OR tr.stale = false)
               AND (e.sonarrLastSearchTime IS NULL OR e.sonarrLastSearchTime < :threshold)
               AND (e.searchLastAt IS NULL OR e.searchLastAt < :threshold)
             ORDER BY e.searchLastAt ASC NULLS FIRST, e.id ASC
             """)
-    List<TvEpisodeRequest> findSearchable(@Param("threshold") Instant threshold, Limit limit);
+    List<TvEpisodeRequest> findSearchable(
+            @Param("threshold") Instant threshold,
+            @Param("queuedSonarrEpisodeIds") Collection<Integer> queuedSonarrEpisodeIds,
+            Limit limit);
 
     /**
      * The unavailable episodes of the given Sonarr series, for attributing a series-level SeriesSearch to the episodes
@@ -140,10 +146,11 @@ public interface TvEpisodeRequestRepository extends JpaRepository<TvEpisodeReque
               AND (e.ombiAvailable IS NULL OR e.ombiAvailable = false)
             """)
     List<TvEpisodeRequest> findUnavailableBySonarrSeriesIdAndSeasonNumbers(
-            @Param("sonarrSeriesId") Integer sonarrSeriesId,
-            @Param("seasonNumbers") Collection<Integer> seasonNumbers);
+            @Param("sonarrSeriesId") Integer sonarrSeriesId, @Param("seasonNumbers") Collection<Integer> seasonNumbers);
 
-    /** The parent {@code TvRequest} id for each of the given episodes, as {@code [Long episodeId, Long tvRequestId]}. */
+    /**
+     * The parent {@code TvRequest} id for each of the given episodes, as {@code [Long episodeId, Long tvRequestId]}.
+     */
     @Query("""
             SELECT e.id, tr.id FROM TvEpisodeRequest e
               JOIN e.tvSeasonRequest s

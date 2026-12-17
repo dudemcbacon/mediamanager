@@ -69,8 +69,8 @@ class DistributedTraceClientHttpRequestInterceptorTest {
         when(request.getHeaders()).thenReturn(headers);
         var expected = mock(ClientHttpResponse.class);
 
-        var response = new DistributedTraceClientHttpRequestInterceptor()
-                .intercept(request, BODY, (req, body) -> expected);
+        var response =
+                new DistributedTraceClientHttpRequestInterceptor().intercept(request, BODY, (req, body) -> expected);
 
         assertSame(expected, response);
         assertEquals("keep-me", headers.getFirst("X-Api-Key"));

@@ -17,11 +17,11 @@ import org.jspecify.annotations.NullMarked;
  * Propagates the submitting thread's New Relic transaction onto the worker thread, so work handed to a pool stays part
  * of the trace that started it.
  *
- * <p>Without this, every {@code CompletableFuture.supplyAsync(…, uiTaskExecutor)} in the views lands on a thread with no
- * transaction: a plain {@code @Trace} method creates nothing there, the RestClient interceptor's {@code startSegment}
- * returns a no-op, and no distributed-trace headers are written — so the same Deluge or Radarr call is fully traced from
- * a scheduled sweep and invisible from the UI. Wrapping the executor fixes every submission site at once, the same way
- * {@link DistributedTraceRestClientConfig} covers every outbound HTTP call.
+ * <p>Without this, every {@code CompletableFuture.supplyAsync(…, uiTaskExecutor)} in the views lands on a thread with
+ * no transaction: a plain {@code @Trace} method creates nothing there, the RestClient interceptor's
+ * {@code startSegment} returns a no-op, and no distributed-trace headers are written — so the same Deluge or Radarr
+ * call is fully traced from a scheduled sweep and invisible from the UI. Wrapping the executor fixes every submission
+ * site at once, the same way {@link DistributedTraceRestClientConfig} covers every outbound HTTP call.
  *
  * <p>The agent's async API needs both halves: a {@link Token} captured on the submitting thread (which keeps the
  * transaction open past the end of the HTTP request that started it) and a {@code linkAndExpire} from inside a

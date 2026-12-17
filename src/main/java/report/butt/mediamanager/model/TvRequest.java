@@ -40,6 +40,8 @@ public class TvRequest extends Request {
     private @Nullable Integer sonarrEpisodeFileCount;
     private @Nullable Integer sonarrEpisodeCount;
     private @Nullable Integer sonarrTotalEpisodeCount;
+    /** Episodes Sonarr isn't monitoring, specials excluded; null when unknown. */
+    private @Nullable Integer sonarrUnmonitoredEpisodeCount;
     private @Nullable Instant sonarrLastSearched;
     private @Nullable String sonarrOriginalLanguage;
     private @Nullable String sonarrQualityProfile;
@@ -150,6 +152,14 @@ public class TvRequest extends Request {
         this.sonarrTotalEpisodeCount = sonarrTotalEpisodeCount;
     }
 
+    public @Nullable Integer getSonarrUnmonitoredEpisodeCount() {
+        return this.sonarrUnmonitoredEpisodeCount;
+    }
+
+    public void setSonarrUnmonitoredEpisodeCount(@Nullable Integer sonarrUnmonitoredEpisodeCount) {
+        this.sonarrUnmonitoredEpisodeCount = sonarrUnmonitoredEpisodeCount;
+    }
+
     public @Nullable Instant getSonarrLastSearched() {
         return this.sonarrLastSearched;
     }
@@ -233,6 +243,7 @@ public class TvRequest extends Request {
                 getSonarrEpisodeFileCount(),
                 getSonarrEpisodeCount(),
                 getSonarrTotalEpisodeCount(),
+                getSonarrUnmonitoredEpisodeCount(),
                 getSonarrLastSearched(),
                 getSonarrOriginalLanguage(),
                 getSonarrQualityProfile(),

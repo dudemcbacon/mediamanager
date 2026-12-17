@@ -50,8 +50,8 @@ public class AutoMarkAvailableService {
             SearchedRecently.class.getSimpleName());
 
     private static final String TV_ALIGNMENT = OmbiSonarrAlignment.class.getSimpleName();
-    private static final Set<String> TV_IGNORED = Set.of(
-            TV_ALIGNMENT, EnglishOrAvailableTv.class.getSimpleName(), SearchedRecentlyTv.class.getSimpleName());
+    private static final Set<String> TV_IGNORED =
+            Set.of(TV_ALIGNMENT, EnglishOrAvailableTv.class.getSimpleName(), SearchedRecentlyTv.class.getSimpleName());
 
     private final MovieRequestRepository movieRequestRepository;
     private final TvRequestRepository tvRequestRepository;
@@ -94,9 +94,9 @@ public class AutoMarkAvailableService {
     }
 
     /**
-     * TV alignment also fails when Sonarr is missing episode files, and no other show check catches that, so a show must
-     * additionally have every episode file in Sonarr. Ombi marks TV available per child request, as the manual action
-     * does.
+     * TV alignment also fails when Sonarr is missing episode files, and no other show check catches that, so a show
+     * must additionally have every episode file in Sonarr. Ombi marks TV available per child request, as the manual
+     * action does.
      */
     public void runTv() {
         Map<Long, Map<String, Validation>> byRequestId = indexValidations();

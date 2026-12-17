@@ -57,6 +57,7 @@ class ValidationRuleMetadataTest {
                 new TvdbIdsMatch(),
                 new EnglishOrAvailableTv(),
                 new SonarrMonitored(),
+                new SonarrEpisodesMonitored(),
                 new SearchedRecentlyTv(),
                 new OmbiSonarrAlignment(),
                 new OmbiSeasonCountAlignment(repo));
@@ -120,6 +121,7 @@ class ValidationRuleMetadataTest {
                 new TvdbIdsMatch(),
                 new EnglishOrAvailableTv(),
                 new SonarrMonitored(),
+                new SonarrEpisodesMonitored(),
                 new SearchedRecentlyTv(),
                 new OmbiSonarrAlignment(),
                 new OmbiSeasonCountAlignment(repo));

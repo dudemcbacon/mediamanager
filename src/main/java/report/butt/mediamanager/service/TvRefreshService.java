@@ -133,8 +133,7 @@ public class TvRefreshService {
                 matchedSeriesById.putIfAbsent(series.getId(), series);
             }
         }
-        Map<Integer, Map<EpisodeKey, SonarrEpisodeData>> sonarrEpisodesBySeriesId =
-                prefetchSonarrEpisodes(matchedSeriesById.values());
+        Map<Integer, SonarrEpisodes> sonarrEpisodesBySeriesId = prefetchSonarrEpisodes(matchedSeriesById.values());
 
         List<Integer> parentOmbiIds = ombiTvRequests.stream()
                 .map(OmbiTvRequest::getId)
@@ -214,8 +213,13 @@ public class TvRefreshService {
 
             Series series = ombiTv.getTvDbId() == null ? null : sonarrByTvdb.get(ombiTv.getTvDbId());
 
+            SonarrEpisodes sonarrEpisodes = series == null || series.getId() == null
+                    ? SonarrEpisodes.UNKNOWN
+                    : sonarrEpisodesBySeriesId.getOrDefault(series.getId(), SonarrEpisodes.UNKNOWN);
+
             Integer beforeHash = existing == null ? null : tvRequest.hashCode();
             applyUpdates(tvRequest, ombiTv, series, showsByTvdb, qualityProfilesById);
+            applyUnmonitoredCount(tvRequest, sonarrEpisodes);
             if (series != null && series.getTvdbId() != null) {
                 validCacheKeys.add(PlexClient.tvCacheKey(series.getTvdbId()));
             }
@@ -226,9 +230,6 @@ public class TvRefreshService {
                 unchanged++;
             }
 
-            Map<EpisodeKey, SonarrEpisodeData> sonarrEpisodes = series == null || series.getId() == null
-                    ? Map.of()
-                    : sonarrEpisodesBySeriesId.getOrDefault(series.getId(), Map.of());
             unchanged += applyChildren(
                     tvRequest,
                     ombiTv,
@@ -236,7 +237,7 @@ public class TvRefreshService {
                     seasonsByChild,
                     episodesBySeason,
                     resolveEpisodePaths(tvRequest, episodesByShow),
-                    sonarrEpisodes,
+                    sonarrEpisodes.byKey(),
                     toSaveChildren,
                     toSaveSeasons,
                     toSaveEpisodes);
@@ -301,7 +302,20 @@ public class TvRefreshService {
      * re-fetching the series' episode list.
      */
     private record SonarrEpisodeData(
-            @Nullable Integer sonarrEpisodeId, @Nullable String path, @Nullable Instant lastSearchTime) {}
+            @Nullable Integer sonarrEpisodeId,
+            @Nullable String path,
+            @Nullable Instant lastSearchTime) {}
+
+    /**
+     * One series' Sonarr episodes: per-episode data keyed by season/episode number, and how many non-special episodes
+     * Sonarr isn't monitoring — null when the episode list couldn't be fetched, so a failed lookup doesn't read as
+     * "all monitored" or overwrite the last known count.
+     */
+    // Internal data carrier; its map is built once per lookup and never mutated afterwards.
+    @SuppressWarnings("ImmutableMemberCollection")
+    private record SonarrEpisodes(Map<EpisodeKey, SonarrEpisodeData> byKey, @Nullable Integer unmonitoredCount) {
+        static final SonarrEpisodes UNKNOWN = new SonarrEpisodes(Map.of(), null);
+    }
 
     /**
      * Fetches per-episode Sonarr data for many series concurrently (bounded by {@link #SONARR_FETCH_CONCURRENCY}),
@@ -309,7 +323,7 @@ public class TvRefreshService {
      * a serial chain into a single bounded burst. Individual failures degrade to an empty map via
      * {@link #resolveSonarrEpisodes(Series)}.
      */
-    private Map<Integer, Map<EpisodeKey, SonarrEpisodeData>> prefetchSonarrEpisodes(Collection<Series> series) {
+    private Map<Integer, SonarrEpisodes> prefetchSonarrEpisodes(Collection<Series> series) {
         List<Series> matched =
                 series.stream().filter(s -> s != null && s.getId() != null).toList();
         if (matched.isEmpty()) {
@@ -320,11 +334,11 @@ public class TvRefreshService {
         ExecutorService pool = new NewRelicTokenExecutorService(
                 Executors.newFixedThreadPool(Math.min(matched.size(), SONARR_FETCH_CONCURRENCY)));
         try {
-            Map<Integer, CompletableFuture<Map<EpisodeKey, SonarrEpisodeData>>> futures = new HashMap<>(matched.size());
+            Map<Integer, CompletableFuture<SonarrEpisodes>> futures = new HashMap<>(matched.size());
             for (Series s : matched) {
                 futures.put(s.getId(), CompletableFuture.supplyAsync(() -> resolveSonarrEpisodes(s), pool));
             }
-            Map<Integer, Map<EpisodeKey, SonarrEpisodeData>> result = new HashMap<>(futures.size());
+            Map<Integer, SonarrEpisodes> result = new HashMap<>(futures.size());
             futures.forEach((id, future) -> result.put(id, future.join()));
             return result;
         } finally {
@@ -334,19 +348,24 @@ public class TvRefreshService {
 
     /**
      * Fetches per-episode media file paths and last-search times from Sonarr for one series, keyed by season/episode
-     * number. Sonarr has no bulk episode-file endpoint, so this is one call per matched series. Degrades to an empty
-     * map when the series is unmatched or the lookup fails.
+     * number, plus the unmonitored-episode count. Sonarr has no bulk episode-file endpoint, so this is one call per
+     * matched series. Degrades to {@link SonarrEpisodes#UNKNOWN} when the series is unmatched or the lookup fails.
      */
-    private Map<EpisodeKey, SonarrEpisodeData> resolveSonarrEpisodes(@Nullable Series series) {
+    private SonarrEpisodes resolveSonarrEpisodes(@Nullable Series series) {
         if (series == null || series.getId() == null) {
-            return Map.of();
+            return SonarrEpisodes.UNKNOWN;
         }
         try {
             List<Episode> episodes = Objects.requireNonNullElse(sonarrClient.getEpisodes(series.getId()), List.of());
             Map<EpisodeKey, SonarrEpisodeData> result = new HashMap<>();
+            @Var int unmonitored = 0;
             for (Episode episode : episodes) {
                 if (episode.getSeasonNumber() == null || episode.getEpisodeNumber() == null) {
                     continue;
+                }
+                // Specials (season 0) are left unmonitored by default, so counting them would fail nearly every show.
+                if (episode.getSeasonNumber() > 0 && !Objects.equals(episode.getMonitored(), true)) {
+                    unmonitored++;
                 }
                 EpisodeFile file = episode.getEpisodeFile();
                 String path = file == null ? null : file.getPath();
@@ -361,10 +380,10 @@ public class TvRefreshService {
                         new EpisodeKey(episode.getSeasonNumber(), episode.getEpisodeNumber()),
                         new SonarrEpisodeData(episode.getId(), path, lastSearchTime));
             }
-            return result;
+            return new SonarrEpisodes(result, unmonitored);
         } catch (RuntimeException e) {
             log.warn("Sonarr episode lookup failed for seriesId {}", series.getId(), e);
-            return Map.of();
+            return SonarrEpisodes.UNKNOWN;
         }
     }
 
@@ -484,10 +503,12 @@ public class TvRefreshService {
             }
         }
 
+        SonarrEpisodes sonarrEpisodes = resolveSonarrEpisodes(series);
         applyUpdates(tvRequest, ombiTv, series, null, sonarrClient.getQualityProfilesById());
+        applyUnmonitoredCount(tvRequest, sonarrEpisodes);
         tvRequest = repository.save(tvRequest);
         if (ombiTv != null) {
-            refreshChildren(tvRequest, ombiTv, series);
+            refreshChildren(tvRequest, ombiTv, sonarrEpisodes.byKey());
         }
         log.info("Refreshed {} ({})", id, tvRequest.getTitle());
         for (Long episodeId : episodeRepository.findScannableEpisodeIdsByTvRequestId(id)) {
@@ -540,12 +561,19 @@ public class TvRefreshService {
         }
     }
 
-    private void refreshChildren(TvRequest tvRequest, OmbiTvRequest ombiTv, @Nullable Series series) {
+    /** Records the unmonitored-episode count, keeping the last known value when this refresh couldn't fetch it. */
+    private static void applyUnmonitoredCount(TvRequest tvRequest, SonarrEpisodes sonarrEpisodes) {
+        if (sonarrEpisodes.unmonitoredCount() != null) {
+            tvRequest.setSonarrUnmonitoredEpisodeCount(sonarrEpisodes.unmonitoredCount());
+        }
+    }
+
+    private void refreshChildren(
+            TvRequest tvRequest, OmbiTvRequest ombiTv, Map<EpisodeKey, SonarrEpisodeData> sonarrEpisodes) {
         if (ombiTv.getChildRequests() == null) {
             return;
         }
         Map<EpisodeKey, PlexEpisodeData> episodePaths = loadEpisodePaths(tvRequest);
-        Map<EpisodeKey, SonarrEpisodeData> sonarrEpisodes = resolveSonarrEpisodes(series);
         ombiTv.getChildRequests().forEach(ombiChild -> {
             TvChildRequest child = childRepository
                     .findByOmbiRequestId(Objects.requireNonNull(ombiChild.getId()))

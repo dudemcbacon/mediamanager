@@ -18,12 +18,12 @@ import report.butt.mediamanager.service.SeedlessTorrentTracker;
 /**
  * Machine-callable admin actions, for triggering work that otherwise only runs on a schedule.
  *
- * <p>The seedless sweep is here because it is the one code path that both calls Deluge and writes to the database, which
- * makes it the useful shape for confirming a distributed trace end to end: one web transaction containing an external
- * segment for Deluge and datastore segments for the {@code seedless_torrent} writes.
+ * <p>The seedless sweep is here because it is the one code path that both calls Deluge and writes to the database,
+ * which makes it the useful shape for confirming a distributed trace end to end: one web transaction containing an
+ * external segment for Deluge and datastore segments for the {@code seedless_torrent} writes.
  *
- * <p>Authenticated by the {@code X-Admin-Token} header rather than a session, so it can be called with curl from outside
- * a browser — the same arrangement as {@link TdarrWebhookController}. The path is therefore opened in
+ * <p>Authenticated by the {@code X-Admin-Token} header rather than a session, so it can be called with curl from
+ * outside a browser — the same arrangement as {@link TdarrWebhookController}. The path is therefore opened in
  * {@code SecurityConfig} (and exempted from CSRF) and guarded here instead, so this class deliberately carries no
  * {@code @PreAuthorize}. A blank configured token rejects everything, so a misconfigured deployment fails closed rather
  * than exposing an open write endpoint.

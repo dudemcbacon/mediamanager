@@ -204,6 +204,27 @@ class TvValidationRulesTest {
         assertFalse(new SonarrMonitored().validate(t));
     }
 
+    // --- SonarrEpisodesMonitored ---
+
+    @Test
+    void sonarrEpisodesMonitored_passesWhenNoneUnmonitored() {
+        TvRequest t = tv();
+        t.setSonarrUnmonitoredEpisodeCount(0);
+        assertTrue(new SonarrEpisodesMonitored().validate(t));
+    }
+
+    @Test
+    void sonarrEpisodesMonitored_failsWhenAnyUnmonitored() {
+        TvRequest t = tv();
+        t.setSonarrUnmonitoredEpisodeCount(1);
+        assertFalse(new SonarrEpisodesMonitored().validate(t));
+    }
+
+    @Test
+    void sonarrEpisodesMonitored_failsWhenCountUnknown() {
+        assertFalse(new SonarrEpisodesMonitored().validate(tv()));
+    }
+
     // --- SearchedRecentlyTv ---
 
     @Test

@@ -77,7 +77,8 @@ class AdminApiControllerTest {
         var unconfigured = new AdminApiController(seedlessTorrentTracker, "");
 
         assertEquals(HttpStatus.UNAUTHORIZED, unconfigured.seedlessSweep("").getStatusCode());
-        assertEquals(HttpStatus.UNAUTHORIZED, unconfigured.seedlessSweep("anything").getStatusCode());
+        assertEquals(
+                HttpStatus.UNAUTHORIZED, unconfigured.seedlessSweep("anything").getStatusCode());
         verify(seedlessTorrentTracker, never()).sweep();
     }
 }

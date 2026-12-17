@@ -1,5 +1,6 @@
 package report.butt.mediamanager.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.jobrunr.scheduling.JobRequestScheduler;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +35,7 @@ import report.butt.mediamanager.model.ombi.OmbiTvChildRequest;
 import report.butt.mediamanager.model.ombi.OmbiTvEpisode;
 import report.butt.mediamanager.model.ombi.OmbiTvRequest;
 import report.butt.mediamanager.model.ombi.OmbiTvSeasonRequest;
+import report.butt.mediamanager.model.sonarr.Episode;
 import report.butt.mediamanager.model.sonarr.Series;
 import report.butt.mediamanager.repository.TvChildRequestRepository;
 import report.butt.mediamanager.repository.TvEpisodeRequestRepository;
@@ -399,5 +402,61 @@ class TvRefreshServiceTest {
         e.setEpisodeNumber(episodeNumber);
         e.setAvailable(false);
         return e;
+    }
+
+    private static Episode sonarrEpisode(int id, int season, int number, @Nullable Boolean monitored) {
+        var e = new Episode();
+        e.setId(id);
+        e.setSeasonNumber(season);
+        e.setEpisodeNumber(number);
+        e.setMonitored(monitored);
+        return e;
+    }
+
+    private void stubRefreshAllWith(Series series, TvRequest existing) {
+        when(ombiClient.getTvRequests()).thenReturn(List.of(ombiTv(1, "Show", Objects.requireNonNull(series.getTvdbId()))));
+        when(sonarrClient.getAllSeries()).thenReturn(List.of(series));
+        when(sonarrClient.getQualityProfilesById()).thenReturn(Map.of());
+        when(plexClient.getAllShowsIndexedByTvdb()).thenReturn(Map.of());
+        when(plexClient.getAllEpisodesIndexedByShow()).thenReturn(Map.of());
+        when(repository.findByOmbiRequestIdIn(any())).thenReturn(List.of(existing));
+        when(childRepository.findByOmbiRequestIdIn(any())).thenReturn(List.of());
+        when(seasonRepository.findByTvChildRequestIdIn(any())).thenReturn(List.of());
+        when(episodeRepository.findByTvSeasonRequestIdIn(any())).thenReturn(List.of());
+    }
+
+    @Test
+    void refreshAllCountsUnmonitoredEpisodesExcludingSpecials() {
+        Series series = series(40, 1100, "show");
+        var existing = new TvRequest("Show", 1100, null, 1, null);
+        existing.setId(10L);
+        stubRefreshAllWith(series, existing);
+        when(sonarrClient.getEpisodes(40))
+                .thenReturn(List.of(
+                        sonarrEpisode(1, 1, 1, true),
+                        sonarrEpisode(2, 1, 2, false),
+                        // Unknown monitoring counts as unmonitored: Sonarr won't search for it either way.
+                        sonarrEpisode(3, 2, 1, null),
+                        // Specials are unmonitored by default and don't count.
+                        sonarrEpisode(4, 0, 1, false)));
+
+        service.refreshAll();
+
+        assertEquals(2, existing.getSonarrUnmonitoredEpisodeCount());
+        verify(repository).saveAll(anyList());
+    }
+
+    @Test
+    void refreshAllKeepsLastUnmonitoredCountWhenEpisodeLookupFails() {
+        Series series = series(41, 1101, "show");
+        var existing = new TvRequest("Show", 1101, null, 1, null);
+        existing.setId(11L);
+        existing.setSonarrUnmonitoredEpisodeCount(3);
+        stubRefreshAllWith(series, existing);
+        when(sonarrClient.getEpisodes(41)).thenThrow(new RuntimeException("Sonarr down"));
+
+        service.refreshAll();
+
+        assertEquals(3, existing.getSonarrUnmonitoredEpisodeCount());
     }
 }

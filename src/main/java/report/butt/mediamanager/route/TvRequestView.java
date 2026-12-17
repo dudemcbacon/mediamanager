@@ -728,13 +728,7 @@ public class TvRequestView extends VerticalLayout {
         }
         RequestViewSupport.nameTransaction(log, "Load stats");
         RequestViewSupport.loadToDownloadCard(
-                ui,
-                toDownloadValue,
-                tvRequestRepository::countNeedingDownload,
-                "show",
-                uiTaskExecutor,
-                log,
-                showLoading);
+                ui, toDownloadValue, tvRequestRepository::countNeedingDownload, uiTaskExecutor, log, showLoading);
         CompletableFuture<SonarrQueue> queue =
                 CompletableFuture.supplyAsync(tvController::getSonarrQueue, uiTaskExecutor);
         CompletableFuture<List<SonarrHealthItem>> health =

@@ -166,6 +166,7 @@ public class SonarrClient {
 
     /**
      * Removes a queue item, deleting it from the download client and blocklisting the release so it isn't re-grabbed.
+     * With {@code skipRedownload=false} Sonarr then searches for a replacement — the UI's "Blocklist and Search".
      */
     public void deleteQueueItem(Integer queueId) {
         restClient
@@ -174,6 +175,7 @@ public class SonarrClient {
                         .path("/api/v3/queue/{id}")
                         .queryParam("removeFromClient", true)
                         .queryParam("blocklist", true)
+                        .queryParam("skipRedownload", false)
                         .build(queueId))
                 .retrieve()
                 .toBodilessEntity();

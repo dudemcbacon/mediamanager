@@ -20,8 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Contract tests for the token-propagating wrapper. Every async view action is submitted through it, so a delegation bug
- * here breaks the UI. The token linking itself is a no-op with no agent attached and can only be observed in a real
+ * Contract tests for the token-propagating wrapper. Every async view action is submitted through it, so a delegation
+ * bug here breaks the UI. The token linking itself is a no-op with no agent attached and can only be observed in a real
  * trace; what's asserted here is that wrapping doesn't change executor behaviour.
  */
 @NullMarked
@@ -76,8 +76,7 @@ class NewRelicTokenExecutorServiceTest {
 
         assertEquals(3, results.size());
         assertEquals(
-                6,
-                results.get(0).get() + results.get(1).get() + results.get(2).get());
+                6, results.get(0).get() + results.get(1).get() + results.get(2).get());
     }
 
     @Test
@@ -90,7 +89,8 @@ class NewRelicTokenExecutorServiceTest {
     @Test
     void completableFutureSuppliesThroughTheWrapper() {
         // The shape every view uses: supplyAsync(..., uiTaskExecutor) reaches the wrapper via execute().
-        assertEquals("value", CompletableFuture.supplyAsync(() -> "value", executor).join());
+        assertEquals(
+                "value", CompletableFuture.supplyAsync(() -> "value", executor).join());
     }
 
     @Test

@@ -1,9 +1,10 @@
 package report.butt.mediamanager.client;
 
+import com.google.errorprone.annotations.Var;
+import com.newrelic.api.agent.Trace;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -15,20 +16,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
-
-import com.google.errorprone.annotations.Var;
-import com.newrelic.api.agent.Trace;
-
 import report.butt.mediamanager.model.deluge.DelugeResponse;
 import report.butt.mediamanager.model.deluge.DelugeTorrent;
 
 /**
- * Talks to Deluge's JSON-RPC endpoint ({@code POST /json}). Deluge
- * authenticates with a {@code _session_id} cookie
- * handed back by {@code auth.login}; RestClient doesn't persist cookies, so we
- * capture it on login and replay it on
- * each call. A missing or expired session comes back as an RPC {@code error} in
- * a 200 body (not an HTTP error), so
+ * Talks to Deluge's JSON-RPC endpoint ({@code POST /json}). Deluge authenticates with a {@code _session_id} cookie
+ * handed back by {@code auth.login}; RestClient doesn't persist cookies, so we capture it on login and replay it on
+ * each call. A missing or expired session comes back as an RPC {@code error} in a 200 body (not an HTTP error), so
  * calls re-authenticate and retry once.
  */
 @Service
@@ -37,13 +31,13 @@ public class DelugeClient {
 
     private static final Logger log = LoggerFactory.getLogger(DelugeClient.class);
 
-    private static final ParameterizedTypeReference<DelugeResponse<Boolean>> LOGIN_RESPONSE_TYPE = new ParameterizedTypeReference<>() {
-    };
-    private static final ParameterizedTypeReference<DelugeResponse<Map<String, DelugeTorrent>>> TORRENTS_RESPONSE_TYPE = new ParameterizedTypeReference<>() {
-    };
+    private static final ParameterizedTypeReference<DelugeResponse<Boolean>> LOGIN_RESPONSE_TYPE =
+            new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<DelugeResponse<Map<String, DelugeTorrent>>> TORRENTS_RESPONSE_TYPE =
+            new ParameterizedTypeReference<>() {};
 
-    private static final List<String> TORRENT_STATUS_FIELDS = List.of("name", "progress", "state", "num_peers",
-            "num_seeds", "total_peers", "total_seeds", "time_added");
+    private static final List<String> TORRENT_STATUS_FIELDS =
+            List.of("name", "progress", "state", "num_peers", "num_seeds", "total_peers", "total_seeds", "time_added");
 
     private final RestClient restClient;
     private final String password;
@@ -57,14 +51,10 @@ public class DelugeClient {
         this.restClient = builder.baseUrl(delugeUrl).build();
     }
 
-    /**
-     * Returns the current torrents keyed by info hash, or an empty map if the call
-     * fails.
-     */
+    /** Returns the current torrents keyed by info hash, or an empty map if the call fails. */
     @Trace
     public Map<String, DelugeTorrent> getTorrentsStatus() {
-        @Var
-        DelugeResponse<Map<String, DelugeTorrent>> response = requestTorrentsStatus();
+        @Var DelugeResponse<Map<String, DelugeTorrent>> response = requestTorrentsStatus();
         if (response != null && response.getError() != null) {
             login();
             response = requestTorrentsStatus();
@@ -96,8 +86,8 @@ public class DelugeClient {
     }
 
     /**
-     * Traced so the RPC procedure is named in the trace: every Deluge call is a {@code POST /json}, so the external span
-     * the RestClient interceptor records can't distinguish them.
+     * Traced so the RPC procedure is named in the trace: every Deluge call is a {@code POST /json}, so the external
+     * span the RestClient interceptor records can't distinguish them.
      */
     @Trace
     private void login() {

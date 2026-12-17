@@ -23,8 +23,8 @@ import report.butt.mediamanager.repository.SeedlessTorrentRepository;
  * Maintains the {@link SeedlessTorrent} table so download stuckness can tell how long a torrent has gone without seeds.
  * Each sweep: unfinished torrents with no seeds get a row stamped "seedless since now" (kept across sweeps so the
  * drought accrues), while torrents that regained seeds, finished, or disappeared have their row removed. Run from
- * {@link ScheduledRefreshJob}'s hourly sweep — day-resolution is plenty for a drought measured in months — and
- * on demand from {@code AdminApiController}'s sweep endpoint.
+ * {@link ScheduledRefreshJob}'s hourly sweep — day-resolution is plenty for a drought measured in months — and on
+ * demand from {@code AdminApiController}'s sweep endpoint.
  */
 @Service
 @NullMarked

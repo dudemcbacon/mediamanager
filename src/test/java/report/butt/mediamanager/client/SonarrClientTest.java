@@ -232,7 +232,7 @@ class SonarrClientTest {
 
     @Test
     void deleteQueueItemIssuesDeleteWithQueryParams() {
-        server.expect(requestTo(BASE + "/api/v3/queue/77?removeFromClient=true&blocklist=true"))
+        server.expect(requestTo(BASE + "/api/v3/queue/77?removeFromClient=true&blocklist=true&skipRedownload=false"))
                 .andExpect(method(HttpMethod.DELETE))
                 .andRespond(withSuccess("", MediaType.APPLICATION_JSON));
 

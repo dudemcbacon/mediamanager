@@ -60,8 +60,8 @@ public class SecurityConfig {
                 .permitAll());
         // Without this these POSTs are refused as a CSRF failure: an external caller has no CSRF token, and both
         // endpoints are guarded by a shared secret instead of a session, so there is no cookie for CSRF to protect.
-        http.csrf(csrf -> csrf.ignoringRequestMatchers(
-                TdarrWebhookController.PATH, AdminApiController.SEEDLESS_SWEEP_PATH));
+        http.csrf(csrf ->
+                csrf.ignoringRequestMatchers(TdarrWebhookController.PATH, AdminApiController.SEEDLESS_SWEEP_PATH));
         // Registered on the security chain (not just Spring MVC) so its CorsFilter runs ahead of authorization and
         // answers the preflight OPTIONS itself — an unauthenticated preflight would otherwise be rejected.
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()));

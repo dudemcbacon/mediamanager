@@ -40,6 +40,7 @@ class RequestHashCodeTest {
         h = assertChanged(h, tv, () -> tv.setSonarrEpisodeFileCount(10));
         h = assertChanged(h, tv, () -> tv.setSonarrEpisodeCount(12));
         h = assertChanged(h, tv, () -> tv.setSonarrTotalEpisodeCount(13));
+        h = assertChanged(h, tv, () -> tv.setSonarrUnmonitoredEpisodeCount(2));
         h = assertChanged(h, tv, () -> tv.setPlexMetadataUrl("/plex-cache/tv-200.json"));
         h = assertChanged(h, tv, () -> tv.setPlexMetadataId("9001"));
         h = assertChanged(h, tv, () -> tv.setPlexAddedAt(1000L));

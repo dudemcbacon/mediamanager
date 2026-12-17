@@ -70,8 +70,8 @@ public class SearchTrackingService {
     /**
      * Records a search of the given Radarr movie ids: bumps each movie's count, stamps the first and latest search, and
      * marks the movie stale once the span between them exceeds {@code search.stale-after-days}. Also applies the
-     * {@code radarrLastSearchTime} stamp the callers used to set by hand, so a search shows immediately rather than only
-     * once the next refresh reads it back from Radarr.
+     * {@code radarrLastSearchTime} stamp the callers used to set by hand, so a search shows immediately rather than
+     * only once the next refresh reads it back from Radarr.
      */
     @Transactional
     public void recordMovieSearches(Collection<Integer> radarrIds) {
@@ -206,8 +206,10 @@ public class SearchTrackingService {
             return;
         }
         Map<Long, Long> seriesIdByEpisodeId = new HashMap<>();
-        List<Long> episodeIds =
-                staleEpisodes.stream().map(TvEpisodeRequest::getId).filter(Objects::nonNull).toList();
+        List<Long> episodeIds = staleEpisodes.stream()
+                .map(TvEpisodeRequest::getId)
+                .filter(Objects::nonNull)
+                .toList();
         for (Object[] row : tvEpisodeRequestRepository.findParentTvRequestIds(episodeIds)) {
             seriesIdByEpisodeId.put((Long) row[0], (Long) row[1]);
         }

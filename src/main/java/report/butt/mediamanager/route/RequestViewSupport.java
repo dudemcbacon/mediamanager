@@ -336,28 +336,25 @@ final class RequestViewSupport {
     }
 
     /**
-     * Fills the "To Download" stat card with {@code count}, the number of non-stale requests still missing files. The counts
-     * run off the UI thread, like the other stat cards, and land via {@link UI#access}; on failure the card shows a dash.
+     * Fills the "To Download" stat card with {@code count}, the number of non-stale requests still missing files. The
+     * count runs off the UI thread, like the other stat cards, and lands via {@link UI#access}; on failure the card
+     * shows a dash.
      */
     // The future is fire-and-forget: its result is pushed via UI#access and failures are logged in whenComplete, and
     // awaiting it would block the UI thread.
     @SuppressWarnings("FutureReturnValueIgnored")
     static void loadToDownloadCard(
-            UI ui, Span value, Supplier<Long> count, String noun, Executor executor, Logger log, boolean showLoading) {
+            UI ui, Span value, Supplier<Long> count, Executor executor, Logger log, boolean showLoading) {
         if (showLoading) {
             showCardLoading(value);
         }
-        CompletableFuture.supplyAsync(() -> plural(count.get(), noun), executor)
+        CompletableFuture.supplyAsync(() -> String.valueOf(count.get()), executor)
                 .whenComplete((text, throwable) -> ui.access(() -> {
                     if (throwable != null) {
                         log.warn("Failed to count requests needing download", throwable);
                     }
                     value.setText(throwable == null ? text : "—");
                 }));
-    }
-
-    private static String plural(long count, String noun) {
-        return count + " " + noun + (count == 1 ? "" : "s");
     }
 
     // --- stat cards (Radarr/Sonarr queue + health) ---
@@ -495,9 +492,9 @@ final class RequestViewSupport {
     // --- tracing ---
 
     /**
-     * Names the New Relic transaction for one Vaadin interaction. Every UIDL request POSTs to the same URL, so the agent
-     * otherwise files every UI action — grid load, bulk search, notification check — under one transaction name; naming
-     * them here is what makes the async work traced by {@code NewRelicTokenExecutorService} tellable apart.
+     * Names the New Relic transaction for one Vaadin interaction. Every UIDL request POSTs to the same URL, so the
+     * agent otherwise files every UI action — grid load, bulk search, notification check — under one transaction name;
+     * naming them here is what makes the async work traced by {@code NewRelicTokenExecutorService} tellable apart.
      *
      * <p>Must be called on the UI thread, while the UIDL request's transaction is still current — not from the pool
      * thread the work is handed to.
@@ -510,7 +507,8 @@ final class RequestViewSupport {
     static void nameTransaction(Logger log, String action) {
         var loggerName = log.getName();
         var view = loggerName.substring(loggerName.lastIndexOf('.') + 1);
-        NewRelic.setTransactionName("Vaadin", view + "/" + action.replace("…", "").trim());
+        NewRelic.setTransactionName(
+                "Vaadin", view + "/" + action.replace("…", "").trim());
     }
 
     // --- async actions ---

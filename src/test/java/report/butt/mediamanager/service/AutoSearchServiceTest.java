@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -23,13 +25,19 @@ import report.butt.mediamanager.model.TvChildRequest;
 import report.butt.mediamanager.model.TvEpisodeRequest;
 import report.butt.mediamanager.model.TvRequest;
 import report.butt.mediamanager.model.TvSeasonRequest;
+import report.butt.mediamanager.model.radarr.RadarrQueue;
+import report.butt.mediamanager.model.radarr.RadarrQueueRecord;
+import report.butt.mediamanager.model.sonarr.Episode;
+import report.butt.mediamanager.model.sonarr.SonarrQueue;
+import report.butt.mediamanager.model.sonarr.SonarrQueueRecord;
 import report.butt.mediamanager.repository.MovieRequestRepository;
 import report.butt.mediamanager.repository.TvEpisodeRequestRepository;
 
 /**
  * The eligibility rules themselves live in the repository queries and so are only exercised end-to-end against a
  * database; these cover the parts this service decides — the cap it passes down, batching into one call per service,
- * un-staling first, and that it never issues a command with nothing to search for.
+ * un-staling first, excluding what is already in the download queue, and that it never issues a command with nothing to
+ * search for.
  */
 @NullMarked
 class AutoSearchServiceTest {
@@ -73,14 +81,15 @@ class AutoSearchServiceTest {
     }
 
     private void noEligibleItems() {
-        when(movieRepository.findSearchable(any(), any())).thenReturn(List.of());
-        when(episodeRepository.findSearchable(any(), any())).thenReturn(List.of());
+        when(movieRepository.findSearchable(any(), any(), any())).thenReturn(List.of());
+        when(episodeRepository.findSearchable(any(), any(), any())).thenReturn(List.of());
     }
 
     @Test
     void searchesEligibleMoviesAndEpisodesInOneBatchEach() {
-        when(movieRepository.findSearchable(any(), any())).thenReturn(List.of(movie(1L, 55), movie(2L, 56)));
-        when(episodeRepository.findSearchable(any(), any())).thenReturn(List.of(episode(4L, 900), episode(5L, 901)));
+        when(movieRepository.findSearchable(any(), any(), any())).thenReturn(List.of(movie(1L, 55), movie(2L, 56)));
+        when(episodeRepository.findSearchable(any(), any(), any()))
+                .thenReturn(List.of(episode(4L, 900), episode(5L, 901)));
 
         service.run();
 
@@ -119,11 +128,11 @@ class AutoSearchServiceTest {
         service.run();
 
         var movieLimit = ArgumentCaptor.forClass(Limit.class);
-        verify(movieRepository).findSearchable(any(), movieLimit.capture());
+        verify(movieRepository).findSearchable(any(), any(), movieLimit.capture());
         assertEquals(MAX_PER_RUN, movieLimit.getValue().max());
 
         var episodeLimit = ArgumentCaptor.forClass(Limit.class);
-        verify(episodeRepository).findSearchable(any(), episodeLimit.capture());
+        verify(episodeRepository).findSearchable(any(), any(), episodeLimit.capture());
         assertEquals(MAX_PER_RUN, episodeLimit.getValue().max());
     }
 
@@ -135,15 +144,15 @@ class AutoSearchServiceTest {
         service.run();
 
         var threshold = ArgumentCaptor.forClass(Instant.class);
-        verify(movieRepository).findSearchable(threshold.capture(), any());
+        verify(movieRepository).findSearchable(threshold.capture(), any(), any());
         // retry-after-days back from now, so anything searched more recently than that is left alone.
         assertEquals(true, threshold.getValue().isBefore(before));
     }
 
     @Test
     void skipsItemsMissingTheIdTheSearchCommandNeeds() {
-        when(movieRepository.findSearchable(any(), any())).thenReturn(List.of(movie(1L, null)));
-        when(episodeRepository.findSearchable(any(), any())).thenReturn(List.of(episode(4L, null)));
+        when(movieRepository.findSearchable(any(), any(), any())).thenReturn(List.of(movie(1L, null)));
+        when(episodeRepository.findSearchable(any(), any(), any())).thenReturn(List.of(episode(4L, null)));
 
         service.run();
 
@@ -154,8 +163,9 @@ class AutoSearchServiceTest {
     @Test
     void countsOnlyTheEpisodesItActuallySearched() {
         // A row with no Sonarr id can't be searched, so it must not have its search history bumped either.
-        when(movieRepository.findSearchable(any(), any())).thenReturn(List.of());
-        when(episodeRepository.findSearchable(any(), any())).thenReturn(List.of(episode(4L, 900), episode(5L, null)));
+        when(movieRepository.findSearchable(any(), any(), any())).thenReturn(List.of());
+        when(episodeRepository.findSearchable(any(), any(), any()))
+                .thenReturn(List.of(episode(4L, 900), episode(5L, null)));
 
         service.run();
 
@@ -165,11 +175,45 @@ class AutoSearchServiceTest {
 
     @Test
     void deduplicatesRepeatedIds() {
-        when(movieRepository.findSearchable(any(), any())).thenReturn(List.of(movie(1L, 55), movie(2L, 55)));
-        when(episodeRepository.findSearchable(any(), any())).thenReturn(List.of());
+        when(movieRepository.findSearchable(any(), any(), any())).thenReturn(List.of(movie(1L, 55), movie(2L, 55)));
+        when(episodeRepository.findSearchable(any(), any(), any())).thenReturn(List.of());
 
         service.run();
 
         verify(radarrClient).searchMovies(List.of(55));
+    }
+
+    @Test
+    void excludesItemsAlreadyInTheDownloadQueue() {
+        noEligibleItems();
+        var movieRecord = new RadarrQueueRecord();
+        movieRecord.setMovieId(55);
+        var radarrQueue = new RadarrQueue();
+        radarrQueue.setRecords(List.of(movieRecord));
+        when(radarrClient.getQueue()).thenReturn(radarrQueue);
+        var queuedEpisode = new Episode();
+        queuedEpisode.setId(900);
+        var episodeRecord = new SonarrQueueRecord();
+        episodeRecord.setEpisode(queuedEpisode);
+        // A record without its episode (e.g. an unparsed release) contributes no id rather than failing the run.
+        var sonarrQueue = new SonarrQueue();
+        sonarrQueue.setRecords(List.of(episodeRecord, new SonarrQueueRecord()));
+        when(sonarrClient.getQueue()).thenReturn(sonarrQueue);
+
+        service.run();
+
+        verify(movieRepository).findSearchable(any(), eq(Set.of(55)), any());
+        verify(episodeRepository).findSearchable(any(), eq(Set.of(900)), any());
+    }
+
+    @Test
+    void treatsAnEmptyQueueResponseAsNothingQueued() {
+        noEligibleItems();
+        // Mocked clients return null for getQueue(), as RestClient does for an empty body.
+
+        service.run();
+
+        verify(movieRepository).findSearchable(any(), eq(Set.of()), any());
+        verify(episodeRepository).findSearchable(any(), eq(Set.of()), any());
     }
 }

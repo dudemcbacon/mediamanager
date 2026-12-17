@@ -21,6 +21,9 @@ public class Episode {
     @JsonProperty("hasFile")
     private @Nullable Boolean hasFile;
 
+    @JsonProperty("monitored")
+    private @Nullable Boolean monitored;
+
     @JsonProperty("lastSearchTime")
     private @Nullable String lastSearchTime;
 
@@ -73,5 +76,13 @@ public class Episode {
 
     public void setEpisodeFile(@Nullable EpisodeFile episodeFile) {
         this.episodeFile = episodeFile;
+    }
+
+    public @Nullable Boolean getMonitored() {
+        return monitored;
+    }
+
+    public void setMonitored(@Nullable Boolean monitored) {
+        this.monitored = monitored;
     }
 }
